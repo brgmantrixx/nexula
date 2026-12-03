@@ -67,7 +67,10 @@ export default defineConfig({
   output: {
     assetPrefix: isStaticBuild ? '/bot/preview/' : '/',
     distPath: {
-      root: isStaticBuild ? 'out/preview' : 'dist',
+      // Vercel is configured to publish `build`; keep the production build output
+      // directory in lockstep with vercel.json to avoid host-side directory drift.
+      // The App Builder preview pipeline has its own output location.
+      root: isStaticBuild ? 'out/preview' : 'build',
     },
     copy: [
       {

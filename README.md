@@ -79,9 +79,11 @@ also regenerate brand CSS — see Branding below.)
 npm run build
 ```
 
-This produces a static build in the `dist/` directory (Rsbuild output — there is no
-`.next`/`out`). Serve the contents of `dist/` from any web server or static host.
-SmartCharts engine assets are copied into `dist/js/smartcharts/` during the build.
+This produces a static build in the `build/` directory (Rsbuild output — there is no
+`.next`/`out` for a normal production build). Serve the contents of `build/` from any web server or static host.
+SmartCharts engine assets are copied into `build/js/smartcharts/` during the build.
+Vercel's `outputDirectory` is also set to `build` in `vercel.json` so the host and
+Rsbuild use the same directory.
 
 ## Google Drive integration (optional)
 
