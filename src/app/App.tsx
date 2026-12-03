@@ -30,6 +30,8 @@ const LanguageHandler = ({ children }: { children: React.ReactNode }) => {
 // assetPrefix), so React Router must resolve routes under that prefix. Standalone
 // partner deploys are served at the root, so no basename there.
 const routerBasename = isPreviewMode() ? PREVIEW_BASE_PATH : undefined;
+const derivCallbackPath = '/auth/deriv/callback';
+const derivRedirectUri = () => new URL(derivCallbackPath, window.location.origin).toString();
 
 const router = createBrowserRouter(
     createRoutesFromElements(
@@ -58,6 +60,8 @@ const router = createBrowserRouter(
             <Route index element={<AppRoot />} />
             {/* App Builder embeds the template at /preview — render the same app shell */}
             <Route path='preview' element={<AppRoot />} />
+            {/* Deriv redirects here after OAuth; render the existing dashboard shell. */}
+            <Route path='auth/deriv/callback' element={<AppRoot />} />
         </Route>
     ),
     { basename: routerBasename }
@@ -77,40 +81,47 @@ function App() {
 
     React.useEffect(() => {
         const urlParams = new URLSearchParams(window.location.search);
-        if (!urlParams.has('code')) return;
+        if (!urlParams.has('code') && !urlParams.has('error')) return;
 
+        let authenticationSucceeded = false;
         const handleCallback = async () => {
             try {
                 const authInfo = await handleOAuthCallback(window.location.href, {
                     clientId: process.env.NEXT_PUBLIC_DERIV_APP_ID || '',
-                    redirectUri: window.location.origin,
+                    redirectUri: derivRedirectUri(),
                     scopes: 'trade',
                 });
 
                 const { DerivWSAccountsService } = await import('@/services/derivws-accounts.service');
                 const accounts = await DerivWSAccountsService.fetchAccountsList(authInfo.access_token);
 
-                if (accounts && accounts.length > 0) {
-                    DerivWSAccountsService.storeAccounts(accounts);
-                    const firstAccount = accounts[0];
-                    localStorage.setItem('active_loginid', firstAccount.account_id);
-                    const isDemo =
-                        firstAccount.account_id.startsWith('VRT') || firstAccount.account_id.startsWith('VRTC');
-                    localStorage.setItem('account_type', isDemo ? 'demo' : 'real');
-
-                    const { api_base } = await import('@/external/bot-skeleton');
-                    await api_base.init(true);
-                } else {
-                    console.error('No accounts returned after authentication');
+                if (!accounts || accounts.length === 0) {
+                    throw new Error('No eligible Deriv accounts were returned.');
                 }
-            } catch (error) {
-                console.error('OAuth callback error:', error);
+
+                DerivWSAccountsService.storeAccounts(accounts);
+                const firstAccount = accounts[0];
+                localStorage.setItem('active_loginid', firstAccount.account_id);
+                const isDemo =
+                    firstAccount.account_id.startsWith('VRT') || firstAccount.account_id.startsWith('VRTC');
+                localStorage.setItem('account_type', isDemo ? 'demo' : 'real');
+
+                const { api_base } = await import('@/external/bot-skeleton');
+                await api_base.init(true);
+                authenticationSucceeded = true;
+            } catch {
+                // Do not log provider response bodies or authentication material.
+                console.error('Deriv authentication failed. Please reconnect your account.');
             } finally {
                 cleanupUrl(window.location.origin);
+                if (authenticationSucceeded) {
+                    // Finish on the app dashboard only after token exchange and account initialization.
+                    window.location.replace(window.location.origin);
+                }
             }
         };
 
-        handleCallback();
+        void handleCallback();
     }, []);
 
     return <RouterProvider router={router} />;
