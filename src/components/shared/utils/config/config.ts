@@ -106,7 +106,8 @@ export const generateOAuthURL = async (prompt?: string): Promise<string> => {
 
         const config: AuthConfig = {
             clientId,
-            redirectUri: window.location.origin,
+            // Must exactly match the callback URI registered for this Deriv app.
+            redirectUri: new URL('/auth/deriv/callback', window.location.origin).toString(),
             scopes: 'trade',
             // Without this a Bot deployed in ES/FR/PT sends its clients to an
             // English login (#804). `getInitialLanguage()` is the same reader
@@ -163,8 +164,8 @@ export const generateOAuthURL = async (prompt?: string): Promise<string> => {
             return await buildSignUpUrl(config);
         }
         return await buildAuthorizationUrl(config);
-    } catch (error) {
-        console.error('Error generating OAuth URL:', error);
+    } catch {
+        // Avoid exposing OAuth details or provider response data to browser logs.
         return '';
     }
 };
